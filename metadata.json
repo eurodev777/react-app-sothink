@@ -1,0 +1,6 @@
+{
+  "name": "Sothink Marketing OS",
+  "description": "Sistema Web SaaS completo para agência de marketing Sothink, com CRM de clientes, Atas de Reunião, Kanban de Jobs e Portal do Cliente.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
