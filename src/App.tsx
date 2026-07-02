@@ -366,6 +366,7 @@ export default function App() {
                 atas={atas}
                 clients={clients}
                 onAddAta={(ata) => setAtas([ata, ...atas])}
+                onUpdateAta={(updated) => setAtas(atas.map(a => a.id === updated.id ? updated : a))}
                 onDeleteAta={(id) => setAtas(atas.filter(a => a.id !== id))}
                 showToast={showToast}
               />

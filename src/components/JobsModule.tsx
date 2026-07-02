@@ -23,6 +23,7 @@ export default function JobsModule({
   showToast 
 }: JobsModuleProps) {
   const [isAdding, setIsAdding] = useState(false);
+  const [editingJobId, setEditingJobId] = useState<string | null>(null);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
 
   // Form states
@@ -38,6 +39,15 @@ export default function JobsModule({
   const [permitirAcessoCliente, setPermitirAcessoCliente] = useState(false);
   const [clienteUsername, setClienteUsername] = useState('');
   const [clientePassword, setClientePassword] = useState('');
+  const [attachments, setAttachments] = useState<string[]>([]);
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const names = Array.from(e.target.files).map((file: File) => file.name);
+      setAttachments([...attachments, ...names]);
+      showToast(`${names.length} anexo(s) adicionado(s) ao job!`, 'success');
+    }
+  };
 
   // Checklist temp
   const [tempChecklistTexto, setTempChecklistTexto] = useState('');
@@ -105,37 +115,77 @@ export default function JobsModule({
 
     const selectedClient = clients.find(c => c.id === clientId);
 
-    const newJob: Job = {
-      id: 'job_' + Date.now(),
-      clientId,
-      clientNome: selectedClient?.nomeFantasia || 'Cliente',
-      titulo,
-      briefing,
-      descricao,
-      prioridade,
-      status,
-      dataCriacao: new Date().toLocaleDateString('pt-BR'),
-      dataEntrega,
-      responsavel,
-      etiquetas: selectedEtiquetas,
-      checklist: [],
-      comentarios: [],
-      historico: [
-        {
-          id: 'log_' + Date.now(),
-          texto: 'Job criado e cadastrado no Kanban.',
-          dataHora: new Date().toLocaleString('pt-BR')
-        }
-      ],
-      anexos: [],
-      permitirAcessoCliente,
-      clienteUsername: clienteUsername || (selectedClient ? 'acesso_' + selectedClient.nomeFantasia.toLowerCase().replace(/\s/g, '') : ''),
-      clientePassword: clientePassword || 'senha123'
-    };
+    if (editingJobId) {
+      const existingJob = jobs.find(j => j.id === editingJobId);
+      const updatedJob: Job = {
+        id: editingJobId,
+        clientId,
+        clientNome: selectedClient?.nomeFantasia || 'Cliente',
+        titulo,
+        briefing,
+        descricao,
+        prioridade,
+        status,
+        dataCriacao: existingJob?.dataCriacao || new Date().toLocaleDateString('pt-BR'),
+        dataEntrega,
+        responsavel,
+        etiquetas: selectedEtiquetas,
+        checklist: existingJob?.checklist || [],
+        comentarios: existingJob?.comentarios || [],
+        historico: [
+          {
+            id: 'log_' + Date.now(),
+            texto: 'Job editado e atualizado.',
+            dataHora: new Date().toLocaleString('pt-BR')
+          },
+          ...(existingJob?.historico || [])
+        ],
+        anexos: attachments,
+        permitirAcessoCliente,
+        clienteUsername: clienteUsername || existingJob?.clienteUsername || '',
+        clientePassword: clientePassword || existingJob?.clientePassword || 'senha123'
+      };
 
-    onAddJob(newJob);
+      onUpdateJob(updatedJob);
+      if (selectedJob && selectedJob.id === editingJobId) {
+        setSelectedJob(updatedJob);
+      }
+      showToast('Job editado e atualizado com sucesso!', 'success');
+    } else {
+      const newJob: Job = {
+        id: 'job_' + Date.now(),
+        clientId,
+        clientNome: selectedClient?.nomeFantasia || 'Cliente',
+        titulo,
+        briefing,
+        descricao,
+        prioridade,
+        status,
+        dataCriacao: new Date().toLocaleDateString('pt-BR'),
+        dataEntrega,
+        responsavel,
+        etiquetas: selectedEtiquetas,
+        checklist: [],
+        comentarios: [],
+        historico: [
+          {
+            id: 'log_' + Date.now(),
+            texto: 'Job criado e cadastrado no Kanban.',
+            dataHora: new Date().toLocaleString('pt-BR')
+          }
+        ],
+        anexos: attachments,
+        permitirAcessoCliente,
+        clienteUsername: clienteUsername || (selectedClient ? 'acesso_' + selectedClient.nomeFantasia.toLowerCase().replace(/\s/g, '') : ''),
+        clientePassword: clientePassword || 'senha123'
+      };
+
+      onAddJob(newJob);
+      showToast('Job cadastrado no Kanban com sucesso!', 'success');
+    }
+
     setIsAdding(false);
-    showToast('Job cadastrado no Kanban com sucesso!', 'success');
+    setEditingJobId(null);
 
     // Reset Form
     setClientId('');
@@ -150,6 +200,7 @@ export default function JobsModule({
     setPermitirAcessoCliente(false);
     setClienteUsername('');
     setClientePassword('');
+    setAttachments([]);
   };
 
   // Checklist inside Detail Modal
@@ -394,9 +445,9 @@ export default function JobsModule({
             <div className="flex justify-between items-center pb-4 border-b border-slate-100 dark:border-slate-800 mb-6">
               <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <ClipboardList className="text-amber-500" size={22} />
-                <span>Nova Abertura de Job</span>
+                <span>{editingJobId ? 'Editar Abertura de Job' : 'Nova Abertura de Job'}</span>
               </h3>
-              <button type="button" onClick={() => setIsAdding(false)} className="text-slate-400 hover:text-slate-600">✕</button>
+              <button type="button" onClick={() => { setIsAdding(false); setEditingJobId(null); setAttachments([]); }} className="text-slate-400 hover:text-slate-600">✕</button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
@@ -576,10 +627,43 @@ export default function JobsModule({
               )}
             </div>
 
+            {/* ATTACHMENTS */}
+            <div className="bg-slate-50 dark:bg-slate-950/40 p-5 rounded-2xl border border-slate-100 dark:border-slate-800 mb-6">
+              <h4 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2 mb-3">
+                <FileText size={14} className="text-amber-500" />
+                <span>Anexos do Job / Briefing ({attachments.length})</span>
+              </h4>
+              
+              {attachments.length > 0 && (
+                <div className="flex flex-wrap gap-2 mb-4">
+                  {attachments.map((file, idx) => (
+                    <div key={idx} className="bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-100 dark:border-slate-800 flex items-center gap-2 text-xs">
+                      <FileText size={14} className="text-amber-500" />
+                      <span className="font-semibold text-slate-700 dark:text-slate-300">{file}</span>
+                      <button
+                        type="button"
+                        onClick={() => setAttachments(attachments.filter(a => a !== file))}
+                        className="text-red-500 font-bold ml-1"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <label className="flex flex-col items-center justify-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-xl p-6 bg-white dark:bg-slate-900/50 hover:bg-slate-100 dark:hover:bg-slate-900/70 transition-all cursor-pointer text-center">
+                <FileText size={20} className="text-slate-400 mb-2" />
+                <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Arraste ou clique para anexar um ou vários arquivos</span>
+                <span className="text-[10px] text-slate-400 mt-1">Selecione arquivos de layout, briefing, contratos, etc.</span>
+                <input type="file" multiple className="hidden" onChange={handleFileUpload} />
+              </label>
+            </div>
+
             <div className="flex justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
               <button
                 type="button"
-                onClick={() => setIsAdding(false)}
+                onClick={() => { setIsAdding(false); setEditingJobId(null); setAttachments([]); }}
                 className="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold px-5 py-2.5 rounded-xl text-xs"
               >
                 Fechar
@@ -589,7 +673,7 @@ export default function JobsModule({
                 className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-6 py-2.5 rounded-xl text-xs"
                 id="submit-job-modal-btn"
               >
-                Abrir Job no Kanban
+                {editingJobId ? 'Salvar Alterações do Job' : 'Abrir Job no Kanban'}
               </button>
             </div>
           </form>
@@ -626,6 +710,21 @@ export default function JobsModule({
                   <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed font-sans whitespace-pre-wrap">
                     {selectedJob.descricao}
                   </p>
+                </div>
+              )}
+
+              {/* Attachments list */}
+              {selectedJob.anexos && selectedJob.anexos.length > 0 && (
+                <div>
+                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Arquivos Anexados ({selectedJob.anexos.length})</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {selectedJob.anexos.map((file, idx) => (
+                      <div key={idx} className="bg-slate-50 dark:bg-slate-950 p-3 rounded-xl border border-slate-100 dark:border-slate-800 flex items-center gap-2 text-xs">
+                        <FileText size={14} className="text-amber-500 shrink-0" />
+                        <span className="font-semibold text-slate-700 dark:text-slate-300 truncate flex-1">{file}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -808,8 +907,30 @@ export default function JobsModule({
 
               <div className="pt-6 border-t border-slate-200 dark:border-slate-800 space-y-2">
                 <button
+                  onClick={() => {
+                    setEditingJobId(selectedJob.id);
+                    setClientId(selectedJob.clientId);
+                    setTitulo(selectedJob.titulo);
+                    setBriefing(selectedJob.briefing || '');
+                    setDescricao(selectedJob.descricao || '');
+                    setPrioridade(selectedJob.prioridade);
+                    setStatus(selectedJob.status);
+                    setDataEntrega(selectedJob.dataEntrega || '');
+                    setResponsavel(selectedJob.responsavel);
+                    setSelectedEtiquetas(selectedJob.etiquetas || []);
+                    setPermitirAcessoCliente(selectedJob.permitirAcessoCliente || false);
+                    setClienteUsername(selectedJob.clienteUsername || '');
+                    setClientePassword(selectedJob.clientePassword || '');
+                    setAttachments(selectedJob.anexos || []);
+                    setIsAdding(true);
+                  }}
+                  className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2.5 rounded-xl text-xs shadow-xs cursor-pointer"
+                >
+                  Editar Dados do Job
+                </button>
+                <button
                   onClick={() => setSelectedJob(null)}
-                  className="w-full bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold py-2.5 rounded-xl text-xs"
+                  className="w-full bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold py-2.5 rounded-xl text-xs cursor-pointer"
                 >
                   Fechar Modal
                 </button>
@@ -821,7 +942,7 @@ export default function JobsModule({
                       showToast('Job excluído.', 'success');
                     }
                   }}
-                  className="w-full bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white font-bold py-2.5 rounded-xl text-xs transition-colors"
+                  className="w-full bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white font-bold py-2.5 rounded-xl text-xs transition-colors cursor-pointer"
                 >
                   Excluir Job Permanente
                 </button>

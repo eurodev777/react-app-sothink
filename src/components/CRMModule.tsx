@@ -28,6 +28,7 @@ export default function CRMModule({
   const [sidebarTab, setSidebarTab] = useState<'info' | 'atas' | 'jobs' | 'arquivos' | 'historico' | 'config'>('info');
   const [isAdding, setIsAdding] = useState(false);
   const [isLoadingCnpj, setIsLoadingCnpj] = useState(false);
+  const [editingClientId, setEditingClientId] = useState<string | null>(null);
 
   // Form states
   const [razaoSocial, setRazaoSocial] = useState('');
@@ -52,6 +53,33 @@ export default function CRMModule({
   const [situacao, setSituacao] = useState('');
   const [dataAbertura, setDataAbertura] = useState('');
   const [cnae, setCnae] = useState('');
+
+  const resetForm = () => {
+    setRazaoSocial('');
+    setNomeFantasia('');
+    setCnpj('');
+    setInscricaoEstadual('');
+    setEndereco('');
+    setNumero('');
+    setBairro('');
+    setCidade('');
+    setEstado('');
+    setCep('');
+    setTelefone('');
+    setWhatsapp('');
+    setEmail('');
+    setSite('');
+    setInstagram('');
+    setFacebook('');
+    setResponsaveis([]);
+    setUsername('');
+    setPassword('');
+    setPermitirAcesso(false);
+    setSituacao('');
+    setDataAbertura('');
+    setCnae('');
+    setEditingClientId(null);
+  };
 
   // Dynamic responsibles
   const [responsaveis, setResponsaveis] = useState<Responsavel[]>([]);
@@ -156,58 +184,72 @@ export default function CRMModule({
       return;
     }
 
-    const newClient: Client = {
-      id: 'cli_' + Date.now(),
-      razaoSocial,
-      nomeFantasia,
-      cnpj,
-      inscricaoEstadual,
-      endereco,
-      numero,
-      bairro,
-      cidade,
-      estado,
-      cep,
-      telefone,
-      whatsapp,
-      email,
-      site,
-      instagram,
-      facebook,
-      situacao,
-      dataAbertura,
-      cnae,
-      responsaveis,
-      username: username || 'cliente_' + cnpj.substring(0, 4),
-      password: password || '123456',
-      permitirAcesso
-    };
+    if (editingClientId) {
+      const updatedClient: Client = {
+        id: editingClientId,
+        razaoSocial,
+        nomeFantasia,
+        cnpj,
+        inscricaoEstadual,
+        endereco,
+        numero,
+        bairro,
+        cidade,
+        estado,
+        cep,
+        telefone,
+        whatsapp,
+        email,
+        site,
+        instagram,
+        facebook,
+        situacao,
+        dataAbertura,
+        cnae,
+        responsaveis,
+        username: username || 'cliente_' + cnpj.substring(0, 4),
+        password: password || '123456',
+        permitirAcesso
+      };
 
-    onAddClient(newClient);
-    setIsAdding(false);
-    showToast('Empresa cliente cadastrada com sucesso!', 'success');
+      onUpdateClient(updatedClient);
+      setSelectedClient(updatedClient);
+      setIsAdding(false);
+      showToast('Empresa cliente editada com sucesso!', 'success');
+      resetForm();
+    } else {
+      const newClient: Client = {
+        id: 'cli_' + Date.now(),
+        razaoSocial,
+        nomeFantasia,
+        cnpj,
+        inscricaoEstadual,
+        endereco,
+        numero,
+        bairro,
+        cidade,
+        estado,
+        cep,
+        telefone,
+        whatsapp,
+        email,
+        site,
+        instagram,
+        facebook,
+        situacao,
+        dataAbertura,
+        cnae,
+        responsaveis,
+        username: username || 'cliente_' + cnpj.substring(0, 4),
+        password: password || '123456',
+        permitirAcesso
+      };
 
-    // Reset Form
-    setRazaoSocial('');
-    setNomeFantasia('');
-    setCnpj('');
-    setInscricaoEstadual('');
-    setEndereco('');
-    setNumero('');
-    setBairro('');
-    setCidade('');
-    setEstado('');
-    setCep('');
-    setTelefone('');
-    setWhatsapp('');
-    setEmail('');
-    setSite('');
-    setInstagram('');
-    setFacebook('');
-    setResponsaveis([]);
-    setUsername('');
-    setPassword('');
-    setPermitirAcesso(false);
+      onAddClient(newClient);
+      setIsAdding(false);
+      showToast('Empresa cliente cadastrada com sucesso!', 'success');
+      resetForm();
+    }
   };
 
   const handleUploadFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -252,7 +294,7 @@ export default function CRMModule({
 
         {!isAdding && (
           <button
-            onClick={() => setIsAdding(true)}
+            onClick={() => { resetForm(); setIsAdding(true); }}
             className="w-full md:w-auto bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-6 py-3 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
             id="add-client-btn"
           >
@@ -268,11 +310,11 @@ export default function CRMModule({
           <div className="flex items-center justify-between mb-8 pb-4 border-b border-slate-100 dark:border-slate-800">
             <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Building2 className="text-amber-500" size={22} />
-              <span>Dados Cadastrais da Empresa</span>
+              <span>{editingClientId ? 'Editar Cadastro da Empresa Cliente' : 'Dados Cadastrais da Empresa'}</span>
             </h3>
             <button
               type="button"
-              onClick={() => setIsAdding(false)}
+              onClick={() => { setIsAdding(false); resetForm(); }}
               className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-white text-sm font-semibold p-2"
               id="cancel-add-client"
             >
@@ -624,17 +666,17 @@ export default function CRMModule({
           <div className="flex justify-end gap-3 border-t border-slate-100 dark:border-slate-800 pt-6">
             <button
               type="button"
-              onClick={() => setIsAdding(false)}
+              onClick={() => { setIsAdding(false); resetForm(); }}
               className="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold px-6 py-3 rounded-xl text-sm"
             >
               Voltar
             </button>
             <button
               type="submit"
-              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-8 py-3 rounded-xl shadow-md transition-all"
+              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-8 py-3 rounded-xl shadow-md transition-all cursor-pointer"
               id="submit-new-client-btn"
             >
-              Salvar Empresa Cliente
+              {editingClientId ? 'Salvar Alterações da Empresa' : 'Salvar Empresa Cliente'}
             </button>
           </div>
         </form>
@@ -812,6 +854,41 @@ export default function CRMModule({
                             </div>
                           ))}
                         </div>
+                      </div>
+
+                      <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
+                        <button
+                          onClick={() => {
+                            setEditingClientId(selectedClient.id);
+                            setRazaoSocial(selectedClient.razaoSocial);
+                            setNomeFantasia(selectedClient.nomeFantasia);
+                            setCnpj(selectedClient.cnpj);
+                            setInscricaoEstadual(selectedClient.inscricaoEstadual || '');
+                            setEndereco(selectedClient.endereco || '');
+                            setNumero(selectedClient.numero || '');
+                            setBairro(selectedClient.bairro || '');
+                            setCidade(selectedClient.cidade || '');
+                            setEstado(selectedClient.estado || '');
+                            setCep(selectedClient.cep || '');
+                            setTelefone(selectedClient.telefone || '');
+                            setWhatsapp(selectedClient.whatsapp || '');
+                            setEmail(selectedClient.email || '');
+                            setSite(selectedClient.site || '');
+                            setInstagram(selectedClient.instagram || '');
+                            setFacebook(selectedClient.facebook || '');
+                            setResponsaveis(selectedClient.responsaveis || []);
+                            setUsername(selectedClient.username || '');
+                            setPassword(selectedClient.password || '');
+                            setPermitirAcesso(selectedClient.permitirAcesso || false);
+                            setSituacao(selectedClient.situacao || '');
+                            setDataAbertura(selectedClient.dataAbertura || '');
+                            setCnae(selectedClient.cnae || '');
+                            setIsAdding(true);
+                          }}
+                          className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2.5 rounded-xl text-xs shadow-xs transition-colors cursor-pointer"
+                        >
+                          Editar Ficha do Cliente
+                        </button>
                       </div>
                     </div>
                   )}

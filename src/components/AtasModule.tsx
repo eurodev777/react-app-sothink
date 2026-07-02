@@ -9,6 +9,7 @@ interface AtasModuleProps {
   atas: AtaReuniao[];
   clients: Client[];
   onAddAta: (ata: AtaReuniao) => void;
+  onUpdateAta?: (ata: AtaReuniao) => void;
   onDeleteAta: (id: string) => void;
   showToast: (message: string, type: 'success' | 'error') => void;
   preSelectedClientId?: string;
@@ -18,11 +19,13 @@ export default function AtasModule({
   atas, 
   clients, 
   onAddAta, 
+  onUpdateAta,
   onDeleteAta, 
   showToast,
   preSelectedClientId 
 }: AtasModuleProps) {
   const [isAdding, setIsAdding] = useState(false);
+  const [editingAtaId, setEditingAtaId] = useState<string | null>(null);
   const [filterClient, setFilterClient] = useState('');
   const [selectedAtaDetail, setSelectedAtaDetail] = useState<AtaReuniao | null>(null);
 
@@ -87,9 +90,10 @@ export default function AtasModule({
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setAttachments([...attachments, e.target.files[0].name]);
-      showToast('Anexo adicionado à ata!', 'success');
+    if (e.target.files && e.target.files.length > 0) {
+      const names = Array.from(e.target.files).map((file: File) => file.name);
+      setAttachments([...attachments, ...names]);
+      showToast(`${names.length} anexo(s) adicionado(s) à ata!`, 'success');
     }
   };
 
@@ -101,8 +105,8 @@ export default function AtasModule({
       return;
     }
 
-    const newAta: AtaReuniao = {
-      id: 'ata_' + Date.now(),
+    const savedAta: AtaReuniao = {
+      id: editingAtaId || 'ata_' + Date.now(),
       clientId,
       clientNome: activeClient?.nomeFantasia || 'Cliente Sothink',
       data,
@@ -122,9 +126,17 @@ export default function AtasModule({
       anexos: attachments
     };
 
-    onAddAta(newAta);
+    if (editingAtaId && onUpdateAta) {
+      onUpdateAta(savedAta);
+      setSelectedAtaDetail(savedAta);
+      showToast('Ata de reunião editada com sucesso!', 'success');
+    } else {
+      onAddAta(savedAta);
+      showToast('Ata de reunião registrada com sucesso!', 'success');
+    }
+
     setIsAdding(false);
-    showToast('Ata de reunião registrada com sucesso!', 'success');
+    setEditingAtaId(null);
 
     // Reset Form
     setClientId('');
@@ -175,17 +187,17 @@ export default function AtasModule({
         )}
       </div>
 
-      {isAdding ? (
+       {isAdding ? (
         /* CREATE MEETING MINUTE FORM */
         <form onSubmit={handleSubmit} className="bg-white dark:bg-slate-900 rounded-3xl p-8 border border-slate-200 dark:border-slate-800 shadow-sm" id="new-ata-form">
           <div className="flex items-center justify-between mb-8 pb-4 border-b border-slate-100 dark:border-slate-800">
             <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <FileSignature className="text-amber-500" size={22} />
-              <span>Nova Ata de Reunião Comercial</span>
+              <span>{editingAtaId ? 'Editar Ata de Reunião Sothink' : 'Nova Ata de Reunião Comercial'}</span>
             </h3>
             <button
               type="button"
-              onClick={() => setIsAdding(false)}
+              onClick={() => { setIsAdding(false); setEditingAtaId(null); }}
               className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-white text-sm font-semibold p-2"
               id="cancel-add-ata"
             >
@@ -507,7 +519,7 @@ export default function AtasModule({
           <div className="flex justify-end gap-3 border-t border-slate-100 dark:border-slate-800 pt-6">
             <button
               type="button"
-              onClick={() => setIsAdding(false)}
+              onClick={() => { setIsAdding(false); setEditingAtaId(null); }}
               className="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold px-6 py-3 rounded-xl text-sm"
             >
               Voltar
@@ -693,7 +705,32 @@ export default function AtasModule({
                     </div>
                   )}
 
-                  <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
+                  <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                    <button
+                      onClick={() => {
+                        setEditingAtaId(selectedAtaDetail.id);
+                        setClientId(selectedAtaDetail.clientId);
+                        setData(selectedAtaDetail.data);
+                        setHora(selectedAtaDetail.hora);
+                        setLocal(selectedAtaDetail.local || '');
+                        setTipo(selectedAtaDetail.tipo);
+                        setResponsavel(selectedAtaDetail.responsavel);
+                        setParticipantesInternos(selectedAtaDetail.participantesInternos || []);
+                        setParticipantesExternos(selectedAtaDetail.participantesExternos || '');
+                        setObjetivo(selectedAtaDetail.objetivo);
+                        setAssuntosDiscutidos(selectedAtaDetail.assuntosDiscutidos || '');
+                        setDecisoesTomadas(selectedAtaDetail.decisoesTomadas || '');
+                        setPendencias(selectedAtaDetail.pendencias || '');
+                        setProximosPassos(selectedAtaDetail.proximosPassos || '');
+                        setObservacoes(selectedAtaDetail.observacoes || '');
+                        setAcoes(selectedAtaDetail.acoes || []);
+                        setAttachments(selectedAtaDetail.anexos || []);
+                        setIsAdding(true);
+                      }}
+                      className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2.5 rounded-xl text-xs shadow-xs transition-colors cursor-pointer"
+                    >
+                      Editar Ata de Reunião
+                    </button>
                     <button
                       onClick={() => {
                         if (window.confirm('Excluir esta ata permanentemente?')) {
@@ -702,7 +739,7 @@ export default function AtasModule({
                           showToast('Ata removida com sucesso.', 'success');
                         }
                       }}
-                      className="w-full bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white font-semibold py-2 rounded-xl text-xs transition-colors"
+                      className="w-full bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white font-semibold py-2 rounded-xl text-xs transition-colors cursor-pointer"
                     >
                       Excluir Ata de Reunião
                     </button>
