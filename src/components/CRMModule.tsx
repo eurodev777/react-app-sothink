@@ -370,7 +370,6 @@ export default function CRMModule({
                 <input
                   type="text"
                   name="cnpj"
-                  required
                   placeholder="00.000.000/0000-00"
                   value={cnpj}
                   onChange={(e) => setCnpj(e.target.value)}
@@ -400,7 +399,6 @@ export default function CRMModule({
               <input
                 type="text"
                 name="razao_social"
-                required
                 value={razaoSocial}
                 onChange={(e) => setRazaoSocial(e.target.value)}
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-transparent text-slate-900 dark:text-white text-sm focus:outline-hidden"
