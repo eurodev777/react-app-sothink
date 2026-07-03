@@ -1,12 +1,11 @@
-import React, { useState } from 'react';
-import { 
-  Users, Building2, Search, Plus, Trash2, Calendar, Mail, Phone, ExternalLink, MapPin, 
-  Briefcase, FileText, ClipboardList, FolderOpen, History, Settings, Key, AlertCircle, CheckCircle, SearchCode 
+import React, { useState, useEffect } from 'react';
+import {
+  Users, Building2, Search, Plus, Trash2, Calendar, Mail, Phone, ExternalLink, MapPin,
+  Briefcase, FileText, ClipboardList, FolderOpen, History, Settings, Key, AlertCircle, CheckCircle, SearchCode
 } from 'lucide-react';
 import { Client, Responsavel, AtaReuniao, Job } from '../types';
 
 interface CRMModuleProps {
-  clients: Client[];
   onAddClient: (client: Client) => void;
   onUpdateClient: (client: Client) => void;
   onDeleteClient: (id: string) => void;
@@ -15,14 +14,15 @@ interface CRMModuleProps {
   showToast: (message: string, type: 'success' | 'error') => void;
 }
 
-export default function CRMModule({ 
-  clients, 
-  onAddClient, 
-  onUpdateClient, 
+const API = "https://sothink.com.br/app/api";
+
+export default function CRMModule({
+  onAddClient,
+  onUpdateClient,
   onDeleteClient,
   atas,
   jobs,
-  showToast 
+  showToast
 }: CRMModuleProps) {
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [sidebarTab, setSidebarTab] = useState<'info' | 'atas' | 'jobs' | 'arquivos' | 'historico' | 'config'>('info');
@@ -53,6 +53,16 @@ export default function CRMModule({
   const [situacao, setSituacao] = useState('');
   const [dataAbertura, setDataAbertura] = useState('');
   const [cnae, setCnae] = useState('');
+  const [clientes, setClientes] = useState([]);
+
+  useEffect(() => {
+    carregarClientes();
+  }, []);
+
+  async function carregarClientes() {
+    const dados = await listarClientes();
+    setClientes(dados);
+  }
 
   const resetForm = () => {
     setRazaoSocial('');
@@ -81,6 +91,58 @@ export default function CRMModule({
     setEditingClientId(null);
   };
 
+  async function listarClientes() {
+    const res = await fetch(`${API}/listar?tabela=clientes`);
+    return await res.json();
+  }
+
+  async function criarCliente(dados: any) {
+    const form = new FormData();
+
+    form.append("tabela", "clientes");
+
+    Object.entries(dados).forEach(([k, v]) => {
+      if (v !== undefined && v !== null) {
+        form.append(k, String(v));
+      }
+    });
+
+    const res = await fetch(`${API}/inserir`, {
+      method: "POST",
+      body: form
+    });
+
+    return await res.json();
+  }
+
+  async function editarCliente(id: string, dados: any) {
+    const form = new FormData();
+
+    form.append("tabela", "clientes");
+    form.append("id", id);
+
+    Object.entries(dados).forEach(([k, v]) => {
+      if (v !== undefined && v !== null) {
+        form.append(k, String(v));
+      }
+    });
+
+    const res = await fetch(`${API}/editar`, {
+      method: "POST",
+      body: form
+    });
+
+    return await res.json();
+  }
+
+  async function excluirCliente(id: string) {
+    const res = await fetch(
+      `${API}/deletar?tabela=clientes&id=${id}`
+    );
+
+    return await res.json();
+  }
+
   // Dynamic responsibles
   const [responsaveis, setResponsaveis] = useState<Responsavel[]>([]);
 
@@ -93,7 +155,7 @@ export default function CRMModule({
   const [respAniversario, setRespAniversario] = useState('');
 
   // Simulated Client Files
-  const [clientFiles, setClientFiles] = useState<{name: string, size: string, date: string}[]>([
+  const [clientFiles, setClientFiles] = useState<{ name: string, size: string, date: string }[]>([
     { name: 'logomarca_sothink_vetor.svg', size: '1.2 MB', date: '29/06/2026' },
     { name: 'briefing_campanha_junho.pdf', size: '4.5 MB', date: '30/06/2026' }
   ]);
@@ -114,7 +176,7 @@ export default function CRMModule({
         throw new Error('Falha na resposta da API');
       }
       const data = await response.json();
-      
+
       setRazaoSocial(data.razao_social || '');
       setNomeFantasia(data.nome_fantasia || data.razao_social || '');
       setEndereco(data.logradouro || '');
@@ -126,7 +188,7 @@ export default function CRMModule({
       setSituacao(data.descricao_situacao_cadastral || 'ATIVA');
       setDataAbertura(data.data_inicio_atividade || '');
       setCnae(data.cnae_fiscal_descricao || '');
-      
+
       showToast('Dados preenchidos automaticamente com sucesso!', 'success');
     } catch (err) {
       showToast('API de CNPJ temporariamente offline. Insira os dados manualmente.', 'error');
@@ -176,79 +238,55 @@ export default function CRMModule({
     setResponsaveis(responsaveis.filter(r => r.id !== id));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!razaoSocial || !nomeFantasia || !cnpj) {
-      showToast('Preencha os campos obrigatórios (*)', 'error');
-      return;
-    }
+    const dados = {
+      razao_social: razaoSocial,
+      nome_fantasia: nomeFantasia,
+      cnpj,
+      inscricao_estadual: inscricaoEstadual,
+      endereco,
+      numero,
+      bairro,
+      cidade,
+      estado,
+      cep,
+      telefone,
+      whatsapp,
+      email,
+      site,
+      instagram,
+      facebook,
+      username,
+      password,
+      permitir_acesso: permitirAcesso ? 1 : 0
+    };
 
-    if (editingClientId) {
-      const updatedClient: Client = {
-        id: editingClientId,
-        razaoSocial,
-        nomeFantasia,
-        cnpj,
-        inscricaoEstadual,
-        endereco,
-        numero,
-        bairro,
-        cidade,
-        estado,
-        cep,
-        telefone,
-        whatsapp,
-        email,
-        site,
-        instagram,
-        facebook,
-        situacao,
-        dataAbertura,
-        cnae,
-        responsaveis,
-        username: username || 'cliente_' + cnpj.substring(0, 4),
-        password: password || '123456',
-        permitirAcesso
-      };
+    try {
 
-      onUpdateClient(updatedClient);
-      setSelectedClient(updatedClient);
-      setIsAdding(false);
-      showToast('Empresa cliente editada com sucesso!', 'success');
+      if (editingClientId) {
+
+        await editarCliente(editingClientId, dados);
+
+        showToast("Empresa atualizada com sucesso!", "success");
+
+      } else {
+
+        await criarCliente(dados);
+
+        showToast("Empresa cadastrada com sucesso!", "success");
+
+      }
+
+      await carregarClientes();
       resetForm();
-    } else {
-      const newClient: Client = {
-        id: 'cli_' + Date.now(),
-        razaoSocial,
-        nomeFantasia,
-        cnpj,
-        inscricaoEstadual,
-        endereco,
-        numero,
-        bairro,
-        cidade,
-        estado,
-        cep,
-        telefone,
-        whatsapp,
-        email,
-        site,
-        instagram,
-        facebook,
-        situacao,
-        dataAbertura,
-        cnae,
-        responsaveis,
-        username: username || 'cliente_' + cnpj.substring(0, 4),
-        password: password || '123456',
-        permitirAcesso
-      };
 
-      onAddClient(newClient);
-      setIsAdding(false);
-      showToast('Empresa cliente cadastrada com sucesso!', 'success');
-      resetForm();
+    } catch (err) {
+
+      console.error(err);
+      showToast("Erro ao salvar empresa.", "error");
+
     }
   };
 
@@ -686,8 +724,8 @@ export default function CRMModule({
           {/* CLIENT LIST COLUMN */}
           <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-xs">
             <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-6">Empresas Parceiras Cadastradas</h3>
-            
-            {clients.length === 0 ? (
+
+            {clientes?.length === 0 ? (
               <div className="text-center py-16">
                 <div className="h-14 w-14 bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-600 rounded-full flex items-center justify-center mx-auto mb-4">
                   <Building2 size={28} />
@@ -703,31 +741,30 @@ export default function CRMModule({
               </div>
             ) : (
               <div className="space-y-4">
-                {clients.map((cli) => (
+                {clientes?.map((cli) => (
                   <button
                     key={cli.id}
                     onClick={() => { setSelectedClient(cli); setSidebarTab('info'); }}
-                    className={`w-full text-left p-5 rounded-2xl border transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 cursor-pointer ${
-                      selectedClient?.id === cli.id
-                        ? 'border-amber-500 bg-amber-500/5'
-                        : 'border-slate-100 dark:border-slate-800 hover:border-slate-200 dark:hover:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50'
-                    }`}
+                    className={`w-full text-left p-5 rounded-2xl border transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 cursor-pointer ${selectedClient?.id === cli.id
+                      ? 'border-amber-500 bg-amber-500/5'
+                      : 'border-slate-100 dark:border-slate-800 hover:border-slate-200 dark:hover:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50'
+                      }`}
                   >
                     <div>
                       <div className="flex items-center gap-2">
                         <Building2 size={16} className="text-amber-500" />
-                        <span className="font-bold text-slate-900 dark:text-white">{cli.nomeFantasia}</span>
+                        <span className="font-bold text-slate-900 dark:text-white">{cli.nome_fantasia}</span>
                       </div>
-                      <p className="text-xs text-slate-400 mt-1">{cli.razaoSocial}</p>
+                      <p className="text-xs text-slate-400 mt-1">{cli.razao_social}</p>
                       <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-xs text-slate-500">
                         <span>CNPJ: {cli.cnpj}</span>
                         {cli.cidade && <span>• {cli.cidade}/{cli.estado}</span>}
-                        <span>• {cli.responsaveis.length} contatos</span>
+                        {/* <span>• {cli.responsaveis.length} contatos</span> */}
                       </div>
                     </div>
-                    
+
                     <div className="flex items-center gap-2 shrink-0">
-                      {cli.permitirAcesso && (
+                      {cli.permitir_acesso && (
                         <span className="bg-green-500/10 text-green-500 text-[10px] font-bold px-2.5 py-1 rounded-full border border-green-500/20">
                           Acesso Ativo
                         </span>
@@ -750,7 +787,7 @@ export default function CRMModule({
                 <div className="p-6 bg-slate-50 dark:bg-slate-950 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
                   <div>
                     <span className="text-[10px] font-bold text-amber-500 tracking-widest uppercase">Empresa Selecionada</span>
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white mt-1">{selectedClient.nomeFantasia}</h3>
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white mt-1">{selectedClient?.nomeFantasia}</h3>
                   </div>
                   <button
                     onClick={() => setSelectedClient(null)}
@@ -764,49 +801,43 @@ export default function CRMModule({
                 <div className="flex border-b border-slate-100 dark:border-slate-800 text-xs overflow-x-auto shrink-0 bg-slate-50/50 dark:bg-slate-950/20">
                   <button
                     onClick={() => setSidebarTab('info')}
-                    className={`px-4 py-3 font-semibold border-b-2 whitespace-nowrap ${
-                      sidebarTab === 'info' ? 'border-amber-500 text-amber-600' : 'border-transparent text-slate-500'
-                    }`}
+                    className={`px-4 py-3 font-semibold border-b-2 whitespace-nowrap ${sidebarTab === 'info' ? 'border-amber-500 text-amber-600' : 'border-transparent text-slate-500'
+                      }`}
                   >
                     Ficha
                   </button>
                   <button
                     onClick={() => setSidebarTab('atas')}
-                    className={`px-4 py-3 font-semibold border-b-2 whitespace-nowrap ${
-                      sidebarTab === 'atas' ? 'border-amber-500 text-amber-600' : 'border-transparent text-slate-500'
-                    }`}
+                    className={`px-4 py-3 font-semibold border-b-2 whitespace-nowrap ${sidebarTab === 'atas' ? 'border-amber-500 text-amber-600' : 'border-transparent text-slate-500'
+                      }`}
                   >
                     Atas
                   </button>
                   <button
                     onClick={() => setSidebarTab('jobs')}
-                    className={`px-4 py-3 font-semibold border-b-2 whitespace-nowrap ${
-                      sidebarTab === 'jobs' ? 'border-amber-500 text-amber-600' : 'border-transparent text-slate-500'
-                    }`}
+                    className={`px-4 py-3 font-semibold border-b-2 whitespace-nowrap ${sidebarTab === 'jobs' ? 'border-amber-500 text-amber-600' : 'border-transparent text-slate-500'
+                      }`}
                   >
                     Jobs
                   </button>
                   <button
                     onClick={() => setSidebarTab('arquivos')}
-                    className={`px-4 py-3 font-semibold border-b-2 whitespace-nowrap ${
-                      sidebarTab === 'arquivos' ? 'border-amber-500 text-amber-600' : 'border-transparent text-slate-500'
-                    }`}
+                    className={`px-4 py-3 font-semibold border-b-2 whitespace-nowrap ${sidebarTab === 'arquivos' ? 'border-amber-500 text-amber-600' : 'border-transparent text-slate-500'
+                      }`}
                   >
                     Arquivos
                   </button>
                   <button
                     onClick={() => setSidebarTab('historico')}
-                    className={`px-4 py-3 font-semibold border-b-2 whitespace-nowrap ${
-                      sidebarTab === 'historico' ? 'border-amber-500 text-amber-600' : 'border-transparent text-slate-500'
-                    }`}
+                    className={`px-4 py-3 font-semibold border-b-2 whitespace-nowrap ${sidebarTab === 'historico' ? 'border-amber-500 text-amber-600' : 'border-transparent text-slate-500'
+                      }`}
                   >
                     Histórico
                   </button>
                   <button
                     onClick={() => setSidebarTab('config')}
-                    className={`px-4 py-3 font-semibold border-b-2 whitespace-nowrap ${
-                      sidebarTab === 'config' ? 'border-amber-500 text-amber-600' : 'border-transparent text-slate-500'
-                    }`}
+                    className={`px-4 py-3 font-semibold border-b-2 whitespace-nowrap ${sidebarTab === 'config' ? 'border-amber-500 text-amber-600' : 'border-transparent text-slate-500'
+                      }`}
                   >
                     Acesso
                   </button>
@@ -820,30 +851,30 @@ export default function CRMModule({
                       <div>
                         <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Informações de Contato</h4>
                         <div className="space-y-2.5 text-xs text-slate-600 dark:text-slate-300">
-                          {selectedClient.email && <div className="flex items-center gap-2"><Mail size={14} className="text-slate-400" /> <span>{selectedClient.email}</span></div>}
-                          {selectedClient.whatsapp && <div className="flex items-center gap-2"><Phone size={14} className="text-slate-400" /> <span>{selectedClient.whatsapp} (WhatsApp)</span></div>}
-                          {selectedClient.site && <div className="flex items-center gap-2"><ExternalLink size={14} className="text-slate-400" /> <a href={`https://${selectedClient.site}`} target="_blank" rel="noreferrer" className="text-blue-500 hover:underline">{selectedClient.site}</a></div>}
+                          {selectedClient?.email && <div className="flex items-center gap-2"><Mail size={14} className="text-slate-400" /> <span>{selectedClient?.email}</span></div>}
+                          {selectedClient?.whatsapp && <div className="flex items-center gap-2"><Phone size={14} className="text-slate-400" /> <span>{selectedClient?.whatsapp} (WhatsApp)</span></div>}
+                          {selectedClient?.site && <div className="flex items-center gap-2"><ExternalLink size={14} className="text-slate-400" /> <a href={`https://${selectedClient?.site}`} target="_blank" rel="noreferrer" className="text-blue-500 hover:underline">{selectedClient?.site}</a></div>}
                         </div>
                       </div>
 
-                      {selectedClient.endereco && (
+                      {selectedClient?.endereco && (
                         <div>
                           <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Localização</h4>
                           <p className="text-xs text-slate-600 dark:text-slate-300 flex items-start gap-2">
                             <MapPin size={14} className="text-slate-400 mt-0.5 shrink-0" />
                             <span>
-                              {selectedClient.endereco}, {selectedClient.numero}<br />
-                              {selectedClient.bairro} - {selectedClient.cidade}/{selectedClient.estado}<br />
-                              CEP: {selectedClient.cep}
+                              {selectedClient?.endereco}, {selectedClient?.numero}<br />
+                              {selectedClient?.bairro} - {selectedClient?.cidade}/{selectedClient?.estado}<br />
+                              CEP: {selectedClient?.cep}
                             </span>
                           </p>
                         </div>
                       )}
 
                       <div>
-                        <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Responsáveis cadastrados ({selectedClient.responsaveis.length})</h4>
+                        {/* <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Responsáveis cadastrados ({selectedClient?.responsaveis.length})</h4>
                         <div className="space-y-3">
-                          {selectedClient.responsaveis.map((resp) => (
+                          {selectedClient?.responsaveis.map((resp) => (
                             <div key={resp.id} className="bg-slate-50 dark:bg-slate-950 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
                               <p className="text-xs font-bold text-slate-900 dark:text-white">{resp.nome}</p>
                               <p className="text-[10px] text-amber-500 mt-0.5">{resp.cargo || 'Responsável'}</p>
@@ -853,36 +884,32 @@ export default function CRMModule({
                               </div>
                             </div>
                           ))}
-                        </div>
+                        </div> */}
                       </div>
 
                       <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
                         <button
                           onClick={() => {
-                            setEditingClientId(selectedClient.id);
-                            setRazaoSocial(selectedClient.razaoSocial);
-                            setNomeFantasia(selectedClient.nomeFantasia);
-                            setCnpj(selectedClient.cnpj);
-                            setInscricaoEstadual(selectedClient.inscricaoEstadual || '');
-                            setEndereco(selectedClient.endereco || '');
-                            setNumero(selectedClient.numero || '');
-                            setBairro(selectedClient.bairro || '');
-                            setCidade(selectedClient.cidade || '');
-                            setEstado(selectedClient.estado || '');
-                            setCep(selectedClient.cep || '');
-                            setTelefone(selectedClient.telefone || '');
-                            setWhatsapp(selectedClient.whatsapp || '');
-                            setEmail(selectedClient.email || '');
-                            setSite(selectedClient.site || '');
-                            setInstagram(selectedClient.instagram || '');
-                            setFacebook(selectedClient.facebook || '');
-                            setResponsaveis(selectedClient.responsaveis || []);
-                            setUsername(selectedClient.username || '');
-                            setPassword(selectedClient.password || '');
-                            setPermitirAcesso(selectedClient.permitirAcesso || false);
-                            setSituacao(selectedClient.situacao || '');
-                            setDataAbertura(selectedClient.dataAbertura || '');
-                            setCnae(selectedClient.cnae || '');
+                            setEditingClientId(selectedClient?.id);
+                            setRazaoSocial(selectedClient?.razao_social);
+                            setNomeFantasia(selectedClient?.nome_fantasia);
+                            setCnpj(selectedClient?.cnpj);
+                            setInscricaoEstadual(selectedClient?.inscricao_estadual || '');
+                            setEndereco(selectedClient?.endereco || '');
+                            setNumero(selectedClient?.numero || '');
+                            setBairro(selectedClient?.bairro || '');
+                            setCidade(selectedClient?.cidade || '');
+                            setEstado(selectedClient?.estado || '');
+                            setCep(selectedClient?.cep || '');
+                            setTelefone(selectedClient?.telefone || '');
+                            setWhatsapp(selectedClient?.whatsapp || '');
+                            setEmail(selectedClient?.email || '');
+                            setSite(selectedClient?.site || '');
+                            setInstagram(selectedClient?.instagram || '');
+                            setFacebook(selectedClient?.facebook || '');
+                            setUsername(selectedClient?.username || '');
+                            setPassword(selectedClient?.password || '');
+                            setPermitirAcesso(selectedClient?.permitir_acesso || false);
                             setIsAdding(true);
                           }}
                           className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2.5 rounded-xl text-xs shadow-xs transition-colors cursor-pointer"
@@ -897,10 +924,10 @@ export default function CRMModule({
                   {sidebarTab === 'atas' && (
                     <div className="space-y-4">
                       <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Atas deste Cliente</h4>
-                      {atas.filter(a => a.clientId === selectedClient.id).length === 0 ? (
+                      {atas.filter(a => a.clientId === selectedClient?.id).length === 0 ? (
                         <p className="text-xs text-slate-500">Nenhuma ata cadastrada para esta empresa parceira.</p>
                       ) : (
-                        atas.filter(a => a.clientId === selectedClient.id).map(ata => (
+                        atas.filter(a => a.clientId === selectedClient?.id).map(ata => (
                           <div key={ata.id} className="bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-100 dark:border-slate-800">
                             <div className="flex justify-between items-center mb-1">
                               <span className="text-xs font-bold text-slate-900 dark:text-white">{ata.data} - {ata.hora}</span>
@@ -918,10 +945,10 @@ export default function CRMModule({
                   {sidebarTab === 'jobs' && (
                     <div className="space-y-4">
                       <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Jobs cadastrados</h4>
-                      {jobs.filter(j => j.clientId === selectedClient.id).length === 0 ? (
+                      {jobs.filter(j => j.clientId === selectedClient?.id).length === 0 ? (
                         <p className="text-xs text-slate-500">Nenhum job em andamento.</p>
                       ) : (
-                        jobs.filter(j => j.clientId === selectedClient.id).map(job => (
+                        jobs.filter(j => j.clientId === selectedClient?.id).map(job => (
                           <div key={job.id} className="bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-100 dark:border-slate-800">
                             <div className="flex justify-between items-center mb-1">
                               <span className="text-xs font-bold text-slate-900 dark:text-white">{job.titulo}</span>
@@ -982,7 +1009,7 @@ export default function CRMModule({
                   {sidebarTab === 'config' && (
                     <div className="space-y-4">
                       <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Editar Credenciais de Acesso</h4>
-                      
+
                       <div className="flex items-center gap-2 mb-3">
                         <input
                           type="checkbox"
@@ -1033,7 +1060,7 @@ export default function CRMModule({
                           type="button"
                           onClick={() => {
                             if (window.confirm('Excluir esta empresa parceira do Sothink?')) {
-                              onDeleteClient(selectedClient.id);
+                              onDeleteClient(selectedClient?.id);
                               setSelectedClient(null);
                               showToast('Cliente removido permanentemente.', 'success');
                             }
